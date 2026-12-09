@@ -59,7 +59,8 @@ dialog .row .danger{background:var(--bad);color:#fff;font-weight:600}
 <div class="wrap">
  <div id="zone">
   <div class="ic"><svg viewBox="0 0 24 24"><path d="M12 16V5M7 9l5-5 5 5M5 20h14"/></svg></div>
-  <div id="idle"><h2>Add photos</h2><p>Saved in order as 1, 2, 3 &middot; drop files here on a computer</p>
+  <div id="idle"><h2>Add photos</h2><p>Saved in order as 1, 2, 3 &middot; drop files or press Ctrl+V to paste a copied image</p>
+   <button class="pri" id="pst" type="button" style="margin-right:8px"><svg viewBox="0 0 24 24"><rect x="6" y="5" width="12" height="16" rx="2"/><path d="M9 5V3h6v2"/></svg>Paste</button>
    <label class="pri" for="f"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Choose photos</label></div>
   <div id="prog"><h2 id="ptxt">Uploading</h2><div class="bar"><i id="pbar"></i></div></div>
   <input id="f" type="file" multiple accept="image/*,video/*,application/pdf" hidden>
@@ -180,5 +181,10 @@ $('f').onchange=async e=>{const fs=[...e.target.files];e.target.value='';await s
 const z=$('zone');['dragenter','dragover'].forEach(n=>z.addEventListener(n,e=>{e.preventDefault();z.classList.add('over')}));
 ['dragleave','drop'].forEach(n=>z.addEventListener(n,e=>{e.preventDefault();z.classList.remove('over')}));
 z.addEventListener('drop',e=>send([...e.dataTransfer.files]));
+document.addEventListener('paste',e=>{const fs=[...(e.clipboardData?e.clipboardData.files:[])].filter(f=>/^(image|video)\//.test(f.type));
+ if(fs.length){e.preventDefault();send(fs)}});
+$('pst').onclick=async()=>{try{const fs=[];for(const it of await navigator.clipboard.read()){for(const t of it.types){
+  if(t.startsWith('image/')){const b=await it.getType(t);fs.push(new File([b],'paste.'+(t.split('/')[1]||'png'),{type:t}));break}}}
+  fs.length?send(fs):toast('No image in clipboard')}catch(_){toast('Press Ctrl+V instead')}};
 load();const es=new EventSource('/api/events');es.onmessage=load;
 </script></body></html>
