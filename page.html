@@ -1,0 +1,184 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0d1117"><title>Photo drop</title>
+<style>
+:root{--bg:#0d1117;--card:#161b22;--line:#ffffff14;--tx:#e6edf3;--dim:#8b949e;--ok:#2dd4a0;--bad:#f0605d}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.wrap{max-width:1100px;margin:0 auto;padding:0 20px calc(40px + env(safe-area-inset-bottom))}
+header{position:sticky;top:0;z-index:3;background:#0d1117ee;backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+header .wrap{display:flex;align-items:center;gap:12px;padding-top:calc(14px + env(safe-area-inset-top));padding-bottom:14px}
+.ttl{flex:1;min-width:0}.ttl h1{margin:0;font-size:18px;font-weight:600}.ttl p{margin:2px 0 0;color:var(--dim);font-size:13px}
+.ib{width:44px;height:44px;border-radius:12px;background:var(--card);border:1px solid var(--line);display:grid;place-items:center}
+.ib:disabled{opacity:.35;cursor:default}.ib.bad{color:var(--bad)}.ib:not(:disabled):hover{background:#1f2630}
+#zone{margin:20px 0;border:1.5px dashed #ffffff30;border-radius:18px;background:var(--card);padding:32px 20px;text-align:center;transition:.15s}
+#zone.over{border-color:var(--ok);background:#2dd4a014}
+#zone .ic{width:52px;height:52px;margin:0 auto 12px;border-radius:16px;background:#2dd4a01f;color:var(--ok);display:grid;place-items:center}
+#zone .ic svg{width:26px;height:26px}
+#zone h2{margin:0 0 4px;font-size:17px;font-weight:600}#zone p{margin:0 0 18px;color:var(--dim)}
+.pri{background:var(--tx);color:var(--bg);border-radius:12px;height:46px;padding:0 24px;font-weight:600;display:inline-flex;align-items:center;gap:8px}
+#prog{display:none}#prog .bar{height:6px;border-radius:3px;background:#ffffff1a;overflow:hidden;margin:14px auto 0;max-width:360px}
+#prog .bar i{display:block;height:100%;width:0;background:var(--ok);transition:width .15s}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
+.t{position:relative;aspect-ratio:1;border-radius:14px;overflow:hidden;background:var(--card);cursor:pointer;border:1px solid var(--line)}
+.t{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.t img{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
+.t.dragging{opacity:.25;transform:scale(.96)}
+.t.ghost{position:fixed;left:0;top:0;z-index:30;pointer-events:none;box-shadow:0 14px 36px #000b;margin:0}
+#hint{margin:0 0 12px;color:var(--dim);font-size:13px}
+.t b{position:absolute;left:8px;top:8px;min-width:26px;height:26px;padding:0 8px;border-radius:13px;background:#0d1117d9;display:grid;place-items:center;font-size:13px;font-weight:600}
+.t em{position:absolute;inset:0;display:grid;place-items:center;font-style:normal;color:var(--dim);text-transform:uppercase;font-size:13px}
+.empty{grid-column:1/-1;text-align:center;color:var(--dim);padding:24px 0}
+#lb{position:fixed;inset:0;background:#05080c;z-index:10;display:none;flex-direction:column;touch-action:pan-y}
+#lb.on{display:flex}
+#lb .top{display:flex;align-items:center;justify-content:space-between;padding:calc(10px + env(safe-area-inset-top)) 14px 10px}
+#lb .top span{font-weight:600}
+#stage{flex:1;min-height:0;position:relative;margin:0 8px;overflow:hidden;touch-action:none;cursor:zoom-in}
+#stage.z{cursor:grab}#stage.drag{cursor:grabbing}
+#stage img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;user-select:none;-webkit-user-drag:none;transition:opacity .15s;will-change:transform}
+#lb .top .rt{display:flex;gap:8px;align-items:center}#zl{min-width:48px;text-align:center;color:var(--dim);font-size:13px}
+#stage img.wait{opacity:.35}
+body.lock{overflow:hidden}
+#lb .bot{display:flex;justify-content:center;gap:10px;padding:12px 14px calc(14px + env(safe-area-inset-bottom));flex-wrap:wrap}
+#lb a{text-decoration:none;color:inherit}
+#toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translate(-50%,20px);background:#222a35;border:1px solid var(--line);padding:10px 16px;border-radius:12px;opacity:0;pointer-events:none;transition:.2s;z-index:20}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+dialog{background:var(--card);color:var(--tx);border:1px solid var(--line);border-radius:18px;padding:22px;max-width:340px;width:calc(100% - 40px)}
+dialog::backdrop{background:#000a}dialog h3{margin:0 0 6px;font-size:17px}dialog p{margin:0 0 18px;color:var(--dim)}
+dialog .row{display:flex;gap:10px;justify-content:flex-end}
+dialog .row button{height:42px;padding:0 18px;border-radius:11px;background:#ffffff12}
+dialog .row .danger{background:var(--bad);color:#fff;font-weight:600}
+</style></head><body>
+<header><div class="wrap">
+ <div class="ttl"><h1>Photo drop</h1><p id="meta">Private, visible only inside your VPN</p></div>
+ <button class="ib" id="zip" aria-label="Download all as zip"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg></button>
+ <button class="ib bad" id="clr" aria-label="Delete all"><svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>
+</div></header>
+<div class="wrap">
+ <div id="zone">
+  <div class="ic"><svg viewBox="0 0 24 24"><path d="M12 16V5M7 9l5-5 5 5M5 20h14"/></svg></div>
+  <div id="idle"><h2>Add photos</h2><p>Saved in order as 1, 2, 3 &middot; drop files here on a computer</p>
+   <label class="pri" for="f"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Choose photos</label></div>
+  <div id="prog"><h2 id="ptxt">Uploading</h2><div class="bar"><i id="pbar"></i></div></div>
+  <input id="f" type="file" multiple accept="image/*,video/*,application/pdf" hidden>
+ </div>
+ <p id="hint"></p>
+ <div id="grid"></div>
+</div>
+<div id="lb">
+ <div class="top"><span id="nm"></span><div class="rt">
+  <button class="ib" id="zo" aria-label="Zoom out"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4M8.5 11h5"/></svg></button>
+  <button class="ib" id="zl" aria-label="Reset zoom">100%</button>
+  <button class="ib" id="zi" aria-label="Zoom in"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4M8.5 11h5M11 8.5v5"/></svg></button>
+  <button class="ib" id="cl" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div></div>
+ <div id="stage"><img id="big" alt=""></div>
+ <div class="bot">
+  <button class="ib" id="pv" aria-label="Previous"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+  <button class="ib" id="rl" aria-label="Rotate left"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 103-6.2M4 4v5h5"/></svg></button>
+  <button class="ib" id="rt" aria-label="Rotate right"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 11-3-6.2M20 4v5h-5"/></svg></button>
+  <a id="dl" class="ib" aria-label="Save"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg></a>
+  <button class="ib bad" id="del" aria-label="Delete"><svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>
+  <button class="ib" id="nx" aria-label="Next"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+ </div>
+</div>
+<dialog id="dlg"><h3 id="dt"></h3><p id="dp"></p><div class="row"><button id="no">Cancel</button><button id="yes" class="danger">Delete</button></div></dialog>
+<div id="toast"></div>
+<script>
+const $=i=>document.getElementById(i);let L=[],cur=-1,rot=0,busy=false;
+const mb=b=>b<1048576?Math.max(1,Math.round(b/1024))+' KB':(b/1048576).toFixed(1)+' MB';
+function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),2200)}
+function ask(t,p,ok){$('dt').textContent=t;$('dp').textContent=p;$('dlg').showModal();$('yes').onclick=()=>{$('dlg').close();ok()};$('no').onclick=()=>$('dlg').close()}
+let pend=false;
+async function load(){if(typeof dg!=='undefined'&&dg&&dg.on){pend=true;return}L=await (await fetch('/api/list')).json();
+ $('hint').textContent=L.length>1?(matchMedia('(pointer:coarse)').matches?'Touch and hold a photo, then drag to change the order':'Drag a photo to change the order. Numbers update on their own'):'';
+ const tot=L.reduce((a,f)=>a+f.size,0);
+ $('meta').textContent=L.length?L.length+(L.length==1?' file':' files')+' · '+mb(tot):'Private, visible only inside your VPN';
+ $('grid').innerHTML=L.length?L.map((f,i)=>'<div class="t" data-i="'+i+'" data-n="'+f.name+'"><b>'+f.name.split('.')[0]+'</b>'+(/\.(jpe?g|png|webp|gif)$/i.test(f.name)?'<img draggable="false" loading="lazy" decoding="async" src="/f/'+f.name+'?v='+f.v+'">':'<em>'+f.name.split('.')[1]+'</em>')+'</div>').join(''):'<div class="empty">Nothing here yet</div>';
+ $('zip').disabled=$('clr').disabled=!L.length;
+ if(cur>=0)show(Math.min(cur,L.length-1))}
+function show(i){if(!L.length){$('lb').classList.remove('on');document.body.classList.remove('lock');cur=-1;return}
+ cur=(i+L.length)%L.length;const f=L[cur];$('lb').classList.add('on');document.body.classList.add('lock');
+ $('rt').style.display=$('rl').style.display=/\.(jpe?g|png|webp)$/i.test(f.name)?'':'none';
+ const u='/f/'+f.name+'?v='+f.v;if($('big').getAttribute('src')!==u){$('big').classList.add('wait');$('big').src=u;resetZ()}
+ $('big').onload=()=>$('big').classList.remove('wait');$('nm').textContent=f.name.split('.')[0]+' of '+L.length;$('dl').href='/f/'+f.name+'?dl=1'}
+$('grid').onclick=e=>{if(justDragged)return;const t=e.target.closest('.t');if(t)show(+t.dataset.i)};
+/* drag to reorder: mouse drags at once, touch needs a short hold so scrolling still works */
+let dg=null,ghost=null,lp=null,justDragged=false;const G=$('grid');
+G.addEventListener('contextmenu',e=>{if(e.target.closest('.t'))e.preventDefault()});
+G.addEventListener('touchmove',e=>{if(dg&&dg.on)e.preventDefault()},{passive:false});
+G.addEventListener('pointerdown',e=>{const t=e.target.closest('.t');if(!t||e.button>0)return;
+ dg={t,x:e.clientX,y:e.clientY,on:false,id:e.pointerId,touch:e.pointerType!=='mouse'};
+ if(dg.touch)lp=setTimeout(()=>{if(dg&&!dg.on)begin(dg.x,dg.y)},350)});
+function begin(x,y){dg.on=true;const t=dg.t,r=t.getBoundingClientRect();t.classList.add('dragging');
+ ghost=t.cloneNode(true);ghost.className='t ghost';ghost.style.width=r.width+'px';ghost.style.height=r.height+'px';
+ dg.ox=x-r.left;dg.oy=y-r.top;document.body.appendChild(ghost);place(x,y);if(navigator.vibrate)navigator.vibrate(15)}
+function place(x,y){ghost.style.transform='translate('+(x-dg.ox)+'px,'+(y-dg.oy)+'px) scale(1.05)'}
+function renumber(){[...G.querySelectorAll('.t')].forEach((x,i)=>{x.querySelector('b').textContent=i+1;x.dataset.i=i})}
+window.addEventListener('pointermove',e=>{if(!dg||e.pointerId!==dg.id)return;
+ if(!dg.on){if(Math.hypot(e.clientX-dg.x,e.clientY-dg.y)>8){if(dg.touch){clearTimeout(lp);dg=null}else begin(e.clientX,e.clientY)}return}
+ place(e.clientX,e.clientY);dg.px=e.clientX;dg.py=e.clientY;
+ const t=document.elementFromPoint(e.clientX,e.clientY)?.closest('.t');
+ if(t&&t!==dg.t&&G.contains(t)){const k=[...G.children];k.indexOf(dg.t)<k.indexOf(t)?t.after(dg.t):t.before(dg.t);renumber()}});
+setInterval(()=>{if(dg&&dg.on&&dg.py!==undefined){if(dg.py<90)scrollBy(0,-14);else if(dg.py>innerHeight-90)scrollBy(0,14)}},30);
+async function endDrag(){clearTimeout(lp);const d=dg;dg=null;if(!d||!d.on){return}
+ ghost&&ghost.remove();ghost=null;d.t.classList.remove('dragging');justDragged=true;setTimeout(()=>justDragged=false,60);
+ const names=[...G.querySelectorAll('.t')].map(x=>x.dataset.n);
+ if(names.every((n,i)=>n===L[i].name)){if(pend){pend=false;load()}return}
+ L=names.map(n=>L.find(f=>f.name===n));
+ try{const r=await fetch('/api/reorder',{method:'POST',body:JSON.stringify({order:names})});if(!r.ok)throw 0;toast('Order saved')}
+ catch(_){toast('Could not save the order');load()}pend=false}
+window.addEventListener('pointerup',endDrag);window.addEventListener('pointercancel',endDrag);
+$('pv').onclick=()=>show(cur-1);$('nx').onclick=()=>show(cur+1);$('cl').onclick=()=>{$('lb').classList.remove('on');document.body.classList.remove('lock');cur=-1;resetZ()};
+const spin=async(d)=>{if($('rt').disabled)return;$('rt').disabled=$('rl').disabled=true;$('big').classList.add('wait');
+ try{const r=await fetch('/api/rotate/'+L[cur].name+'?deg='+d,{method:'POST'});if(!r.ok)throw 0;toast('Rotated, saved for all devices')}
+ catch(_){$('big').classList.remove('wait');toast('Could not rotate this file')}
+ $('rt').disabled=$('rl').disabled=false};
+$('rt').onclick=()=>spin(90);$('rl').onclick=()=>spin(-90);
+$('del').onclick=()=>ask('Delete this file?','File '+L[cur].name.split('.')[0]+' will be removed for good.',async()=>{await fetch('/api/f/'+L[cur].name,{method:'DELETE'});toast('Deleted')});
+$('clr').onclick=()=>ask('Delete everything?',L.length+' file(s) will be removed for good.',async()=>{await fetch('/api/clear',{method:'POST'});toast('All deleted')});
+$('zip').onclick=()=>{location='/api/zip'};
+onkeydown=e=>{if(cur<0)return;if(e.key=='ArrowLeft')show(cur-1);if(e.key=='ArrowRight')show(cur+1);if(e.key=='Escape')$('cl').click();
+ if(e.key=='+'||e.key=='=')zoomMid(1.5);if(e.key=='-')zoomMid(1/1.5);if(e.key=='0')resetZ()};
+/* zoom: wheel, pinch, double tap, drag to pan, +/- buttons; swipe changes photo only at 100% */
+const Z={s:1,x:0,y:0},MAXZ=8,st=$('stage'),big=$('big');
+function applyZ(){const r=st.getBoundingClientRect(),mx=r.width*(Z.s-1)/2,my=r.height*(Z.s-1)/2;
+ Z.x=Math.max(-mx,Math.min(mx,Z.x));Z.y=Math.max(-my,Math.min(my,Z.y));if(Z.s<=1){Z.x=Z.y=0}
+ big.style.transform=Z.s==1?'':'translate('+Z.x+'px,'+Z.y+'px) scale('+Z.s+')';
+ $('zl').textContent=Math.round(Z.s*100)+'%';st.classList.toggle('z',Z.s>1)}
+function zoomAt(ns,px,py){ns=Math.max(1,Math.min(MAXZ,ns));const r=st.getBoundingClientRect(),cx=px-r.left-r.width/2,cy=py-r.top-r.height/2,k=ns/Z.s;
+ Z.x=cx-(cx-Z.x)*k;Z.y=cy-(cy-Z.y)*k;Z.s=ns;applyZ()}
+function zoomMid(f){const r=st.getBoundingClientRect();zoomAt(Z.s*f,r.left+r.width/2,r.top+r.height/2)}
+function resetZ(){Z.s=1;Z.x=Z.y=0;applyZ()}
+$('zi').onclick=()=>zoomMid(1.5);$('zo').onclick=()=>zoomMid(1/1.5);$('zl').onclick=resetZ;
+st.addEventListener('wheel',e=>{e.preventDefault();zoomAt(Z.s*(e.deltaY<0?1.15:1/1.15),e.clientX,e.clientY)},{passive:false});
+const P=new Map();let pd=0,pm=null,sx0=null,moved=false,lastTap=0;
+st.addEventListener('pointerdown',e=>{st.setPointerCapture(e.pointerId);P.set(e.pointerId,{x:e.clientX,y:e.clientY});moved=false;
+ if(P.size==1)sx0={x:e.clientX,y:e.clientY};if(P.size==2){const[a,b]=[...P.values()];pd=Math.hypot(a.x-b.x,a.y-b.y);pm=null}});
+st.addEventListener('pointermove',e=>{const p=P.get(e.pointerId);if(!p)return;const dx=e.clientX-p.x,dy=e.clientY-p.y;
+ if(Math.abs(e.clientX-sx0.x)+Math.abs(e.clientY-sx0.y)>6)moved=true;
+ if(P.size==2){p.x=e.clientX;p.y=e.clientY;const[a,b]=[...P.values()],d=Math.hypot(a.x-b.x,a.y-b.y);
+  if(pd>0)zoomAt(Z.s*d/pd,(a.x+b.x)/2,(a.y+b.y)/2);pd=d;return}
+ p.x=e.clientX;p.y=e.clientY;if(Z.s>1){Z.x+=dx;Z.y+=dy;st.classList.add('drag');applyZ()}});
+function endP(e){const was=P.has(e.pointerId);P.delete(e.pointerId);st.classList.remove('drag');if(!was)return;
+ if(P.size==0&&sx0){const dx=e.clientX-sx0.x,dy=e.clientY-sx0.y;
+  if(!moved){const t=Date.now();if(t-lastTap<300){Z.s>1?resetZ():zoomAt(2.5,e.clientX,e.clientY);lastTap=0}else lastTap=t}
+  else if(Z.s==1&&Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.5)show(cur+(dx<0?1:-1));sx0=null}}
+st.addEventListener('pointerup',endP);st.addEventListener('pointercancel',endP);
+st.addEventListener('dblclick',e=>e.preventDefault());
+function up(f){return new Promise((res,rej)=>{const x=new XMLHttpRequest();x.open('POST','/api/upload');
+ x.setRequestHeader('Content-Type',f.type||'application/octet-stream');x.setRequestHeader('X-Ext',(f.name.split('.').pop()||'').toLowerCase());
+ x.upload.onprogress=e=>{if(e.lengthComputable)up.p&&up.p(e.loaded/e.total)};x.onload=()=>x.status==200?res():rej();x.onerror=rej;x.send(f)})}
+async function send(fs){if(busy||!fs.length)return;busy=true;$('idle').style.display='none';$('prog').style.display='block';
+ let ok=0;for(let i=0;i<fs.length;i++){$('ptxt').textContent='Uploading '+(i+1)+' of '+fs.length;$('pbar').style.width='0';
+  up.p=p=>$('pbar').style.width=Math.round(((i+p)/fs.length)*100)+'%';
+  try{await up(fs[i]);ok++}catch(_){toast('File '+(i+1)+' failed');break}}
+ $('pbar').style.width='100%';busy=false;$('prog').style.display='none';$('idle').style.display='block';
+ if(ok)toast(ok+(ok==1?' file':' files')+' added')}
+$('f').onchange=async e=>{const fs=[...e.target.files];e.target.value='';await send(fs)};
+const z=$('zone');['dragenter','dragover'].forEach(n=>z.addEventListener(n,e=>{e.preventDefault();z.classList.add('over')}));
+['dragleave','drop'].forEach(n=>z.addEventListener(n,e=>{e.preventDefault();z.classList.remove('over')}));
+z.addEventListener('drop',e=>send([...e.dataTransfer.files]));
+load();const es=new EventSource('/api/events');es.onmessage=load;
+</script></body></html>
